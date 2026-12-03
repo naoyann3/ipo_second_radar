@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>IPO Secondary Radar - Master Playbook V3.5 (Light Edition)</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&family=Noto+Sans+JP:wght@400;600;700;900&display=swap" rel="stylesheet">
+<style>
+  body { font-family: 'Noto Sans JP', sans-serif; background-color: #f8fafc; color: #1e293b; }
+  .mono { font-family: 'JetBrains Mono', monospace; }
+  .card { background: #ffffff; border: 1px solid #e2e8f0; border-radius: 12px; box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.05); }
+  
+  /* ライトモード用バッジスタイル */
+  .badge-fire { background: #fef2f2; color: #dc2626; border: 1px solid #fca5a5; }
+  .badge-watch { background: #fefce8; color: #ca8a04; border: 1px solid #fde047; }
+  .badge-dead { background: #f1f5f9; color: #64748b; border: 1px solid #cbd5e1; }
+  .badge-ban { background: #fff1f2; color: #be123c; border: 1px solid #fda4af; }
+</style>
+</head>
+<body class="p-4 md:p-8 max-w-[1600px] mx-auto min-h-screen">
+
+  <!-- Header -->
+  <header class="border-b border-slate-200 pb-5 mb-6 flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+    <div>
+      <div class="flex items-center gap-3">
+        <h1 class="text-2xl md:text-3xl font-black tracking-tight text-slate-900 flex items-center gap-2">
+          🎯 IPO Secondary Radar <span class="text-xs bg-rose-600 text-white px-2 py-0.5 rounded mono font-bold">V3.5</span>
+        </h1>
+      </div>
+      <p class="text-xs text-slate-500 mt-1 mono font-semibold">Master Playbook V3.5 Execution & Triage Engine (Light Mode)</p>
+    </div>
+    <div class="flex items-center gap-3">
+      <button onclick="analyzeData()" class="bg-indigo-600 hover:bg-indigo-700 text-white font-bold px-6 py-2.5 rounded-lg text-sm transition shadow-md flex items-center gap-2">
+        <span>⚡ データ解析を実行</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Input Area (折りたたみ可能) -->
+  <details class="card p-4 mb-6 group" open>
+    <summary class="text-sm font-bold text-slate-800 cursor-pointer flex justify-between items-center select-none">
+      <span>📥 時系列テキストデータ入力エリア</span>
+      <span class="text-xs text-indigo-600 font-bold group-open:rotate-180 transition-transform">▼ 開閉</span>
+    </summary>
+    <div class="mt-3">
+      <textarea id="raw-input" class="w-full h-40 p-3 bg-slate-50 border border-slate-300 rounded-lg text-xs mono text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white transition" placeholder="ここにColabで取得したテキストファイル（IPO値動きデータ_合体版.txt）の中身を貼り付けてください..."></textarea>
+      <div class="flex justify-between items-center mt-2 text-xs text-slate-500">
+        <span>※「◯652A トグルHD...」形式のテキストをそのまま丸ごと貼り付けます</span>
+        <button onclick="clearInput()" class="text-slate-400 hover:text-rose-600 transition">クリア</button>
+      </div>
+    </div>
+  </details>
+
+  <!-- Summary Counters -->
+  <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
+    <div class="card p-4 border-l-4 border-rose-500 bg-white">
+      <div class="text-xs text-slate-500 font-bold">🔥 主砲発火（大底スナイプ圏）</div>
+      <div id="count-fire" class="text-2xl font-black text-rose-600 mt-1 mono">0</div>
+      <div class="text-[10px] text-slate-400 mt-1 font-medium">初値-25〜-33% ＆ 売り枯れ</div>
+    </div>
+    <div class="card p-4 border-l-4 border-amber-500 bg-white">
+      <div class="text-xs text-slate-500 font-bold">👀 監視継続（大底接近中）</div>
+      <div id="count-watch" class="text-2xl font-black text-amber-600 mt-1 mono">0</div>
+      <div class="text-[10px] text-slate-400 mt-1 font-medium">15日以内 / 調整進行中</div>
+    </div>
+    <div class="card p-4 border-l-4 border-slate-400 bg-white">
+      <div class="text-xs text-slate-500 font-bold">☠️ 賞味期限切れ</div>
+      <div id="count-dead" class="text-2xl font-black text-slate-600 mt-1 mono">0</div>
+      <div class="text-[10px] text-slate-400 mt-1 font-medium">15営業日超過（死あるのみ）</div>
+    </div>
+    <div class="card p-4 border-l-4 border-red-700 bg-white">
+      <div class="text-xs text-slate-500 font-bold">❌ 完全除外 (D群)</div>
+      <div id="count-ban" class="text-2xl font-black text-red-800 mt-1 mono">0</div>
+      <div class="text-[10px] text-slate-400 mt-1 font-medium">100億超メガ / 地方単独</div>
+    </div>
+  </div>
+
+  <!-- Results Section -->
+  <div class="space-y-6">
+    <div>
+      <h2 class="text-lg font-extrabold text-slate-900 mb-3 flex items-center gap-2">
+        <span>🎯 解析結果（トリアージ別カード）</span>
+      </h2>
+      <div id="cards-container" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+        <div class="text-center py-12 text-slate-400 text-sm col-span-full card bg-white">
+          テキストデータを貼り付けて「⚡ データ解析を実行」を押してください
+        </div>
+      </div>
+    </div>
+  </div>
+
+<script>
+// D群（完全除外）銘柄リスト
+const D_GROUP = ['652A', '655A'];
+
+function clearInput() {
+  document.getElementById('raw-input').value = '';
+}
+
+function analyzeData() {
+  const text = document.getElementById('raw-input').value.trim();
+  if (!text) {
+    alert('テキストデータを入力してください');
+    return;
+  }
+
+  const stocks = parseData(text);
+  renderResults(stocks);
+}
+
+function parseData(text) {
+  const stocks = [];
+  const sections = text.split(/◯/g);
+
+  sections.forEach(sec => {
+    sec = sec.trim();
+    if (!sec) return;
+
+    const lines = sec.split('\n');
+    const headerLine = lines[0].trim();
+    const parts = headerLine.split(/[　\s]+/);
+    const code = parts[0].trim();
+    const name = parts[1] ? parts[1].trim() : '';
+
+    const records = [];
+    for (let i = 1; i < lines.length; i++) {
+      const line = lines[i].trim();
+      if (!line) continue;
+      const cols = line.split('\t');
+      if (cols.length >= 8) {
+        records.push({
+          date: cols[0],
+          open: parseFloat(cols[1].replace(/,/g, '')),
+          high: parseFloat(cols[2].replace(/,/g, '')),
+          low: parseFloat(cols[3].replace(/,/g, '')),
+          close: parseFloat(cols[4].replace(/,/g, '')),
+          diff: cols[5],
+          diffPct: cols[6],
+          volume: parseFloat(cols[7].replace(/,/g, ''))
+        });
+      }
+    }
+
+    if (records.length > 0) {
+      stocks.push({ code, name, records });
+    }
+  });
+
+  return stocks;
+}
+
+function renderResults(stocks) {
+  const container = document.getElementById('cards-container');
+  container.innerHTML = '';
+
+  let cFire = 0, cWatch = 0, cDead = 0, cBan = 0;
+
+  stocks.forEach(st => {
+    const days = st.records.length; // 営業日数
+    const latest = st.records[0];   // 最新取引日
+    const initial = st.records[st.records.length - 1]; // 上場初日
+    const initialPrice = initial.open || initial.close;
+
+    // 全期間の高値・安値
+    const allHighs = st.records.map(r => r.high);
+    const allLows = st.records.map(r => r.low);
+    const highest = Math.max(...allHighs);
+    const lowest = Math.min(...allLows);
+
+    // 初値からの下落率
+    const fromInitialPct = ((latest.close - initialPrice) / initialPrice) * 100;
+    // 高値からの下落率
+    const fromHighPct = ((latest.close - highest) / highest) * 100;
+
+    // 出来高の枯渇度（直近出来高 / 初日出来高）
+    const initialVol = initial.volume || 1;
+    const volRatio = (latest.volume / initialVol);
+
+    // キリ番割れチェック（1000円、500円、350円など）
+    const rounds = [1000, 500, 350, 2000, 3000];
+    let brokenRound = null;
+    for (let r of rounds) {
+      if (initialPrice > r && lowest < r) {
+        brokenRound = r;
+        break;
+      }
+    }
+
+    // --- トリアージ判定 (Playbook V3.5) ---
+    let status = '';
+    let badgeClass = '';
+    let diagnosis = [];
+
+    // 1. D群判定
+    if (D_GROUP.includes(st.code)) {
+      status = '❌ 完全除外 (D群)';
+      badgeClass = 'badge-ban';
+      diagnosis.push('【第1条】100億超メガディールまたは地方単独。流動性リスク極大のため0秒完全除外。');
+      cBan++;
+    }
+    // 2. 賞味期限判定 (>15営業日)
+    else if (days > 15) {
+      status = '☠️ 賞味期限切れ';
+      badgeClass = 'badge-dead';
+      diagnosis.push(`【第3条-4】上場後${days}営業日経過。大口撤退済み・出来高過疎化のため手出し厳禁。`);
+      cDead++;
+    }
+    // 3. 現役銘柄の判定 (トリガー1検証)
+    else {
+      let isDiscount = (fromInitialPct <= -22 && fromInitialPct >= -40);
+      let isVolDrying = (volRatio <= 0.25); // 初日の1/4以下
+
+      if (isDiscount && isVolDrying) {
+        status = '🔥 主砲発火（大底スナイプ圏）';
+        badgeClass = 'badge-fire';
+        diagnosis.push(`【条件合致】初値から${fromInitialPct.toFixed(1)}%下落、出来高初日の${(volRatio*100).toFixed(0)}%まで死滅。`);
+        if (brokenRound) diagnosis.push(`【キリ番達成】${brokenRound}円割れオーバーシュートを確認。`);
+        diagnosis.push('👉 15分足のソーサーボトム形成を確認後、最安値割れ逆指値でエントリー検討！');
+        cFire++;
+      } else if (fromInitialPct < -15) {
+        status = '👀 監視中（大底接近中）';
+        badgeClass = 'badge-watch';
+        diagnosis.push(`現在初値比 ${fromInitialPct.toFixed(1)}%。大底圏（-25%〜-33%）接近中。`);
+        if (!isVolDrying) diagnosis.push(`出来高はまだ初日の${(volRatio*100).toFixed(0)}%。売り枯れ待ち。`);
+        cWatch++;
+      } else {
+        status = '⏳ 調整中 / 初動待ち';
+        badgeClass = 'badge-dead';
+        diagnosis.push(`まだ調整が浅い（初値比 ${fromInitialPct >= 0 ? '+' : ''}${fromInitialPct.toFixed(1)}%）。`);
+        cWatch++;
+      }
+    }
+
+    // カード生成 (ライトモード最適化)
+    const card = document.createElement('div');
+    card.className = "card p-5 flex flex-col justify-between bg-white";
+    card.innerHTML = `
+      <div>
+        <div class="flex justify-between items-start mb-3">
+          <div>
+            <span class="mono text-lg font-black text-slate-900">${st.code}</span>
+            <span class="text-sm font-bold text-slate-700 ml-2">${st.name}</span>
+          </div>
+          <span class="text-xs px-2.5 py-1 rounded font-bold ${badgeClass}">${status}</span>
+        </div>
+
+        <div class="grid grid-cols-3 gap-2 bg-slate-50 border border-slate-200/80 p-3 rounded-lg text-xs mono mb-4">
+          <div>
+            <span class="text-slate-400 block text-[10px] font-bold">現在値</span>
+            <span class="font-bold text-sm text-slate-900">${latest.close.toLocaleString()}円</span>
+            <span class="text-[10px] block font-bold ${latest.diff.includes('+') ? 'text-rose-600' : 'text-emerald-600'}">${latest.diffPct}%</span>
+          </div>
+          <div>
+            <span class="text-slate-400 block text-[10px] font-bold">初値比</span>
+            <span class="font-bold text-sm ${fromInitialPct <= -25 && fromInitialPct >= -35 ? 'text-emerald-600 font-black' : 'text-slate-800'}">${fromInitialPct.toFixed(1)}%</span>
+            <span class="text-[10px] text-slate-400 block font-medium">(初値: ${initialPrice.toLocaleString()})</span>
+          </div>
+          <div>
+            <span class="text-slate-400 block text-[10px] font-bold">上場日数</span>
+            <span class="font-bold text-sm ${days > 15 ? 'text-slate-500 font-semibold' : 'text-indigo-600 font-extrabold'}">${days}日目</span>
+            <span class="text-[10px] text-slate-400 block font-medium">${days <= 15 ? '賞味期限内' : '期限切れ'}</span>
+          </div>
+        </div>
+
+        <div class="space-y-1.5 text-xs border-t border-slate-100 pt-3 text-slate-600">
+          <div class="flex justify-between text-[11px]">
+            <span class="text-slate-400 font-medium">高値からの下落率:</span>
+            <span class="mono font-bold text-slate-800">${fromHighPct.toFixed(1)}% (高値: ${highest.toLocaleString()})</span>
+          </div>
+          <div class="flex justify-between text-[11px]">
+            <span class="text-slate-400 font-medium">出来高枯渇度:</span>
+            <span class="mono font-bold ${volRatio <= 0.2 ? 'text-emerald-600 font-black' : 'text-slate-800'}">初日の ${(volRatio*100).toFixed(1)}% (${(latest.volume/1000).toFixed(0)}k株)</span>
+          </div>
+          ${brokenRound ? `
+          <div class="flex justify-between text-[11px] text-amber-700 bg-amber-50 px-2 py-0.5 rounded font-bold">
+            <span>キリ番割れ履歴:</span>
+            <span class="mono">${brokenRound}円割れ達成 (安値: ${lowest.toLocaleString()})</span>
+          </div>` : ''}
+        </div>
+      </div>
+
+      <div class="mt-4 pt-3 border-t border-slate-100">
+        <div class="text-[11px] text-slate-600 leading-relaxed bg-slate-50 p-3 rounded-lg border border-slate-200">
+          ${diagnosis.map(d => `<p class="mb-0.5 font-medium">• ${d}</p>`).join('')}
+        </div>
+      </div>
+    `;
+
+    container.appendChild(card);
+  });
+
+  document.getElementById('count-fire').textContent = cFire;
+  document.getElementById('count-watch').textContent = cWatch;
+  document.getElementById('count-dead').textContent = cDead;
+  document.getElementById('count-ban').textContent = cBan;
+}
+</script>
+</body>
+</html>
